@@ -9,7 +9,7 @@ inherit llvm-r2 cargo desktop xdg
 
 DESCRIPTION="Desktop companion for VRChat"
 HOMEPAGE="https://github.com/Map1en/VRCX-0"
-DEPS_URI="https://github.com/xiaoxi654/gentoo-local-overlay/releases/download/${P}-deps-v2"
+DEPS_URI="https://github.com/xiaoxi654/gentoo-local-overlay/releases/download/${P}-deps-v1"
 SRC_URI="
 	https://github.com/Map1en/VRCX-0/archive/refs/tags/v${PV}.tar.gz -> ${P}-source.tar.gz
 	${DEPS_URI}/${P}-cargo.tar.xz
