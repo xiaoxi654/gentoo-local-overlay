@@ -24,8 +24,8 @@ LICENSE="
 "
 SLOT="0"
 KEYWORDS="~amd64"
-IUSE="abi_x86_64 +lto +thinlto"
-REQUIRED_USE="abi_x86_64 elibc_glibc thinlto? ( lto )"
+IUSE="+lto +thinlto"
+REQUIRED_USE="thinlto? ( lto )"
 
 BDEPEND="
 	dev-build/cmake
@@ -61,6 +61,13 @@ RDEPEND="
 PATCHES=( "${FILESDIR}/${P}-portable-amd64.patch" )
 
 ECARGO_VENDOR="${WORKDIR}/vendor"
+
+pkg_pretend() {
+	if [[ ${ABI} != amd64 ]] || ! use elibc_glibc; then
+		eerror "The bundled npm native dependencies only support amd64 (LP64) with glibc."
+		die "Unsupported ABI/libc combination (ABI=${ABI:-unset}, elibc_glibc=$(usex elibc_glibc yes no))"
+	fi
+}
 
 pkg_setup() {
 	llvm-r2_pkg_setup
