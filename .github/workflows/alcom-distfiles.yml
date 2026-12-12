@@ -1,0 +1,135 @@
+# Builds the crates and web frontend distfiles needed by dev-games/alcom.
+# Run manually via workflow_dispatch to create or refresh an alcom-<version>
+# GitHub Release with byte-reproducible crates and web tarballs.
+name: Build ALCOM distfiles
+run-name: ALCOM distfiles ${{ inputs.P }} (${{ inputs.TAG }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      TAG:
+        description: "Upstream git tag, e.g. gui-v1.2.0-beta.6"
+        required: true
+        type: string
+      P:
+        description: "Gentoo P in ebuild, e.g. alcom-1.2.0_beta6"
+        required: true
+        type: string
+      ARTIFACT:
+        description: "Artifact(s) to build"
+        type: choice
+        options:
+          - all
+          - crates
+          - web
+        default: all
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Validate inputs
+        env:
+          TAG: ${{ inputs.TAG }}
+          P: ${{ inputs.P }}
+        run: |
+          set -euo pipefail
+          if [[ ! $TAG =~ ^gui-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid TAG: $TAG"
+            exit 1
+          fi
+          if [[ ! $P =~ ^alcom-[0-9]+\.[0-9]+\.[0-9]+(_(alpha|beta|pre|rc|p)[0-9]+)*$ ]]; then
+            echo "::error::Invalid P: $P"
+            exit 1
+          fi
+
+      - name: Checkout upstream repository
+        uses: actions/checkout@v4
+        with:
+          repository: vrc-get/vrc-get
+          ref: ${{ inputs.TAG }}
+          fetch-depth: 1
+          path: input
+
+      - name: Setup Node.js
+        if: ${{ inputs.ARTIFACT != 'crates' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: input/vrc-get-gui/package-lock.json
+
+      - name: Generate crates tarball
+        if: ${{ inputs.ARTIFACT != 'web' }}
+        env:
+          P: ${{ inputs.P }}
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/pycargoebuild-venv
+          /tmp/pycargoebuild-venv/bin/pip install --no-cache-dir pycargoebuild
+          curl -fsSLo /tmp/license-mapping.conf \
+            https://raw.githubusercontent.com/gentoo/gentoo/refs/heads/master/metadata/license-mapping.conf
+          cd input/vrc-get-gui
+          /tmp/pycargoebuild-venv/bin/pycargoebuild \
+            --no-config \
+            --no-manifest \
+            --write-crate-tarball \
+            --crate-tarball-path "/tmp/${P}-crates.tar.xz" \
+            --distdir /tmp/crates-dist \
+            --license-mapping /tmp/license-mapping.conf \
+            --output /tmp/generated.ebuild
+          echo "=== Generated ebuild excerpt ==="
+          cat /tmp/generated.ebuild
+          {
+            echo "### Generated LICENSE block"
+            echo '```bash'
+            awk '/^LICENSE/,/^SLOT/' /tmp/generated.ebuild
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate web dist tarball
+        if: ${{ inputs.ARTIFACT != 'crates' }}
+        env:
+          P: ${{ inputs.P }}
+        run: |
+          set -euo pipefail
+          cd input/vrc-get-gui
+          npm ci --no-audit --no-fund
+          npm run build:vite
+          tar --create --auto-compress --mtime=@0 --sort=name --owner=0 --group=0 --numeric-owner \
+            --file "/tmp/${P}-web.tar.xz" out
+
+      - name: Publish release
+        env:
+          TAG: ${{ inputs.TAG }}
+          P: ${{ inputs.P }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upstream_sha="$(git -C input rev-parse HEAD)"
+          files=( "/tmp/${P}-crates.tar.xz" "/tmp/${P}-web.tar.xz" )
+          args=()
+          for f in "${files[@]}"; do
+            [[ -f "$f" ]] && args+=( "$f" )
+          done
+          if [[ "${#args[@]}" -eq 0 ]]; then
+            echo "no artifact tarball produced" >&2
+            exit 1
+          fi
+          if ! gh release view "$P" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            create_args=(
+              --latest=false
+              --title "$P"
+              --notes "Build artifacts for ${P} from upstream tag ${TAG} (${upstream_sha}), built $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            )
+            if [[ "$TAG" == *-* ]]; then
+              create_args+=( --prerelease )
+            fi
+            gh release create "$P" --repo "$GITHUB_REPOSITORY" "${create_args[@]}"
+          fi
+          gh release upload "$P" "${args[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
