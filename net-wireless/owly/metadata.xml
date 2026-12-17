@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<name>Yoshida Kanae</name>
+		<email>xiaoxi@izm.im</email>
+	</maintainer>
+	<longdescription lang="en">
+		AirDrop's Wi-Fi radio on Linux: AWDL in userspace for Wi-Fi cards
+		without Apple's Broadcom firmware, providing the owlyd D-Bus radio
+		service and the owly command-line client.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">t4t5/owly</remote-id>
+		<bugs-to>https://github.com/t4t5/owly/issues</bugs-to>
+	</upstream>
+</pkgmetadata>
