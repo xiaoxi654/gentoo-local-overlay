@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<name>Yoshida Kanae</name>
+		<email>xiaoxi@izm.im</email>
+	</maintainer>
+	<longdescription lang="en">
+		Send files to and receive files from iPhones using AirDrop on KDE
+		Plasma. Kowly uses Owly's D-Bus radio service and provides a Dolphin
+		context-menu action to send files.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">oowl/kowly</remote-id>
+		<bugs-to>https://github.com/oowl/kowly/issues</bugs-to>
+	</upstream>
+</pkgmetadata>
