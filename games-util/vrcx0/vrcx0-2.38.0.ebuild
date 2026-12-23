@@ -4,7 +4,7 @@
 EAPI=8
 
 LLVM_COMPAT=( {20..23} )
-RUST_MIN_VER="1.95.0"
+RUST_MIN_VER="1.96.0"
 inherit llvm-r2 cargo desktop xdg
 
 DESCRIPTION="Desktop companion for VRChat"
